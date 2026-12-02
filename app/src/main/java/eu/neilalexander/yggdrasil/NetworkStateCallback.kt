@@ -15,7 +15,17 @@ class NetworkStateCallback(val context: Context) : ConnectivityManager.NetworkCa
     override fun onAvailable(network: Network) {
         super.onAvailable(network)
         Log.d(TAG, "onAvailable")
+        reconnect()
+    }
 
+    override fun onLost(network: Network) {
+        super.onLost(network)
+        Log.d(TAG, "onLost")
+        // Switching e.g. wifi -> mobile data often fires no new onAvailable(), so redial here too
+        reconnect()
+    }
+
+    private fun reconnect() {
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         if (preferences.getBoolean(PREF_KEY_ENABLED, false)) {
             Thread {
@@ -32,11 +42,6 @@ class NetworkStateCallback(val context: Context) : ConnectivityManager.NetworkCa
                 }
             }.start()
         }
-    }
-
-    override fun onLost(network: Network) {
-        super.onLost(network)
-        Log.d(TAG, "onLost")
     }
 
     fun register() {
