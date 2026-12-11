@@ -1,0 +1,3 @@
+Updated the Yggdrasil core to 0.5.15.
+Added a group password setting to restrict traffic to nodes that share the same password.
+Fixed a crash loop when the app could not start with the saved configuration. The app now shows the startup error.

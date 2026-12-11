@@ -10,8 +10,8 @@ android {
         applicationId "eu.neilalexander.yggdrasil"
         minSdkVersion 21
         targetSdkVersion 34
-        versionCode 21
-        versionName "0.1-021"
+        versionCode 22
+        versionName "0.1-022"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
