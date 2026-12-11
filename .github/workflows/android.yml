@@ -17,14 +17,9 @@ jobs:
     steps:
     - name: Check out
       uses: actions/checkout@v6
-
-    - name: Check out Yggdrasil
-      uses: actions/checkout@v6
       with:
-        repository: yggdrasil-network/yggdrasil-go
-        path: yggdrasil-go
-        ref: master
         fetch-depth: 0
+        submodules: true
     
     - name: Setup Go environment
       uses: actions/setup-go@v6
@@ -52,10 +47,10 @@ jobs:
       
     - name: Build Yggdrasil
       run: |
-        mkdir app/libs
-        cd yggdrasil-go
+        mkdir -p app/libs
+        cd libs/yggdrasil-go
         PATH=$PATH:~/go/bin/ ./contrib/mobile/build -a
-        cp {yggdrasil.aar,yggdrasil-sources.jar} ../app/libs
+        cp {yggdrasil.aar,yggdrasil-sources.jar} ../../app/libs/
       env:
         ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
 
