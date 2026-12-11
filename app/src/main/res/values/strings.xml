@@ -61,11 +61,14 @@
     <string name="configured_peers_hint">Yggdrasil will automatically attempt to connect to configured peers when started. If you configure more than one peer, your device may carry traffic on behalf of other network nodes. Avoid this by configuring only a single peer.</string>
     <string name="peers_discovery_hint">You can find public peers by opening <a href="https://publicpeers.neilalexander.dev/">this link</a>.</string>
     <string name="peer_connectivity_hint">Multicast peers will be discovered on the same Wi-Fi network or via USB. They must have the same password. Data charges may apply when using mobile data. You can prevent data usage in the device settings.</string>
-    <string name="peers_multicast_password_hint">Password</string>
+    <string name="peers_multicast_password_hint">Multicast password</string>
     <string name="node_info">Node Info</string>
     <string name="device_name">Device Name</string>
     <string name="tap_to_edit">Tap to edit</string>
     <string name="node_info_hint">Information entered here is public and may be shown on network maps.</string>
+    <string name="group_password_title">Group Password</string>
+    <string name="group_password">Password</string>
+    <string name="group_password_hint">Only nodes with the same group password can send traffic to each other. Use the same value as GroupPassword in yggdrasil.conf on your other nodes. While it is set, you can\'t reach public nodes.</string>
     <string name="public_key">Public Key</string>
     <string name="public_key_hint">Your public key forms your identity on the network. It is safe to be shared.</string>
     <string name="regenerate_keys">Regenerate keys (and IPv6-address)</string>

@@ -78,6 +78,14 @@ object ConfigurationProxy {
         return json.toString().toByteArray(Charsets.UTF_8)
     }
 
+    var groupPassword: String
+        get() = json.optString("GroupPassword")
+        set(value) {
+            updateJSON { json ->
+                json.put("GroupPassword", value)
+            }
+        }
+
     var multicastListen: Boolean
         get() = (json.getJSONArray("MulticastInterfaces").get(0) as JSONObject).getBoolean("Listen")
         set(value) {
