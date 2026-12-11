@@ -97,14 +97,24 @@ class SettingsActivity : AppCompatActivity() {
             builder.setTitle(getString(R.string.set_keys))
             builder.setView(view)
             builder.setPositiveButton(getString(R.string.save)) { dialog, _ ->
-                config.setKeys(privateKey.text.toString())
+                config.setKeys(privateKey.text.toString().trim())
                 updateView()
                 dialog.dismiss()
             }
             builder.setNegativeButton(getString(R.string.cancel)) { dialog, _ ->
                 dialog.cancel()
             }
-            builder.show()
+            val dialog = builder.create()
+            dialog.show()
+            // An invalid key would make Yggdrasil fail to start, so only allow saving valid ones
+            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            saveButton.isEnabled = false
+            privateKey.doOnTextChanged { text, _, _, _ ->
+                val key = text.toString().trim()
+                val valid = isValidPrivateKey(key)
+                saveButton.isEnabled = valid
+                privateKey.error = if (valid || key.isEmpty()) null else getString(R.string.private_key_invalid)
+            }
         }
 
         publicKeyLabel.setOnLongClickListener {

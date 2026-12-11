@@ -234,6 +234,9 @@ class PeersActivity : AppCompatActivity() {
         if (scheme == null || scheme !in validSchemes) {
             return getString(R.string.peer_invalid_scheme, validSchemes.joinToString(", "))
         }
+        if (isUnbracketedIPv6Peer(input)) {
+            return getString(R.string.peer_ipv6_brackets)
+        }
         if (scheme != "socks") {
             if (uri.host.isNullOrEmpty()) {
                 return getString(R.string.peer_missing_host)

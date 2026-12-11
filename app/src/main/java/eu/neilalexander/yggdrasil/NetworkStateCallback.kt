@@ -21,6 +21,10 @@ class NetworkStateCallback(val context: Context) : ConnectivityManager.NetworkCa
             Thread {
                 // The message often arrives before the connection is fully established
                 Thread.sleep(1000)
+                // Yggdrasil may have been switched off in the meantime, e.g. because it failed to start
+                if (!preferences.getBoolean(PREF_KEY_ENABLED, false)) {
+                    return@Thread
+                }
                 val intent = Intent(context, PacketTunnelProvider::class.java)
                 intent.action = PacketTunnelProvider.ACTION_CONNECT
                 try {

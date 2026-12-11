@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import android.util.Log
+import android.widget.Toast
+import androidx.core.content.edit
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import eu.neilalexander.yggdrasil.YggStateReceiver.Companion.YGG_STATE_INTENT
@@ -71,17 +73,17 @@ open class PacketTunnelProvider: VpnService() {
                 Log.d(TAG, "Connecting...")
                 if (started.get()) {
                     connect()
+                    START_STICKY
                 } else {
-                    start()
+                    startOrNotSticky()
                 }
-                START_STICKY
             }
             ACTION_TOGGLE -> {
                 Log.d(TAG, "Toggling...")
                 if (started.get()) {
                     stop(); START_NOT_STICKY
                 } else {
-                    start(); START_STICKY
+                    startOrNotSticky()
                 }
             }
             else -> {
@@ -90,14 +92,22 @@ open class PacketTunnelProvider: VpnService() {
                     return START_NOT_STICKY
                 }
                 Log.d(TAG, "Starting...")
-                start(); START_STICKY
+                startOrNotSticky()
             }
         }
     }
 
-    private fun start() {
+    private fun startOrNotSticky(): Int {
+        return if (start()) START_STICKY else START_NOT_STICKY
+    }
+
+    /**
+     * Starts Yggdrasil and the VPN interface. Returns false if starting failed,
+     * in which case the error has been reported and the service has stopped.
+     */
+    private fun start(): Boolean {
         if (!started.compareAndSet(false, true)) {
-            return
+            return true
         }
 
         val notification = createServiceNotification(this, State.Enabled)
@@ -110,9 +120,43 @@ open class PacketTunnelProvider: VpnService() {
             acquire()
         }
 
-        Log.d(TAG, config.getJSON().toString())
-        yggdrasil.startJSON(config.getJSONByteArray())
+        val json = config.getJSON()
+        Log.d(TAG, json.toString())
 
+        // A bad value in the saved config must not crash the app: the config
+        // would still be there on the next launch, so the app could never be
+        // opened again to fix it. Report the problem and stop instead.
+        val badPeers = findUnparseablePeers(json)
+        if (badPeers.isNotEmpty()) {
+            failStart(getString(R.string.start_error_unbracketed_ipv6, badPeers.joinToString("\n")))
+            return false
+        }
+        try {
+            yggdrasil.startJSON(config.getJSONByteArray())
+        } catch (e: Exception) {
+            failStart(e.message ?: e.toString())
+            return false
+        }
+
+        try {
+            establishVpn()
+        } catch (e: Exception) {
+            yggdrasil.stop()
+            failStart(e.message ?: e.toString())
+            return false
+        }
+        if (!started.get()) {
+            // establishVpn() gave up and stopped the service
+            return false
+        }
+
+        var intent = Intent(YGG_STATE_INTENT)
+        intent.putExtra("state", STATE_ENABLED)
+        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+        return true
+    }
+
+    private fun establishVpn() {
         val address = yggdrasil.addressString
         val builder = Builder()
             .addAddress(address, 7)
@@ -143,8 +187,12 @@ open class PacketTunnelProvider: VpnService() {
             val servers = serverString.split(",")
             if (servers.isNotEmpty()) {
                 servers.forEach {
-                    Log.i(TAG, "Using DNS server $it")
-                    builder.addDnsServer(it)
+                    try {
+                        builder.addDnsServer(it)
+                        Log.i(TAG, "Using DNS server $it")
+                    } catch (e: IllegalArgumentException) {
+                        Log.w(TAG, "Ignoring invalid DNS server \"$it\": ${e.message}")
+                    }
                 }
             }
         }
@@ -171,10 +219,36 @@ open class PacketTunnelProvider: VpnService() {
         updateThread = thread {
             updater()
         }
+    }
 
-        var intent = Intent(YGG_STATE_INTENT)
-        intent.putExtra("state", STATE_ENABLED)
+    private fun failStart(message: String) {
+        Log.e(TAG, "Failed to start Yggdrasil: $message")
+        started.set(false)
+
+        // Turn the "enabled" switch off, so that we don't keep retrying the
+        // same broken config on every boot or network change, and remember the
+        // error so that MainActivity can show it the next time it is opened.
+        PreferenceManager.getDefaultSharedPreferences(this.baseContext).edit(commit = true) {
+            putBoolean(PREF_KEY_ENABLED, false)
+            putString(PREF_KEY_START_ERROR, message)
+        }
+
+        var intent = Intent(STATE_INTENT)
+        intent.putExtra("type", "state")
+        intent.putExtra("started", false)
+        intent.putExtra("error", message)
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+
+        intent = Intent(YGG_STATE_INTENT)
+        intent.putExtra("state", STATE_DISABLED)
+        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+
+        Toast.makeText(applicationContext, getString(R.string.start_error_title), Toast.LENGTH_LONG).show()
+
+        stopForeground(true)
+        stopSelf()
+        multicastLock?.release()
+        multicastLock = null
     }
 
     private fun stop() {

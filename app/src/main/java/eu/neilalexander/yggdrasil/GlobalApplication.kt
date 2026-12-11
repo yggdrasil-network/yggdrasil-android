@@ -12,6 +12,7 @@ import androidx.preference.PreferenceManager
 
 const val PREF_KEY_ENABLED = "enabled"
 const val PREF_KEY_PEERS_NOTE = "peers_note"
+const val PREF_KEY_START_ERROR = "start_error"
 const val MAIN_CHANNEL_ID = "Yggdrasil Service"
 
 class GlobalApplication: Application(), YggStateReceiver.StateReceiver {

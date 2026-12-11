@@ -139,6 +139,7 @@ class MainActivity : AppCompatActivity() {
         )
         val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
         enabledSwitch.isChecked = preferences.getBoolean(PREF_KEY_ENABLED, false)
+        showStartErrorIfAny()
         val serverString = preferences.getString(KEY_DNS_SERVERS, "")
         if (serverString!!.isNotEmpty()) {
             val servers = serverString.split(",")
@@ -163,6 +164,10 @@ class MainActivity : AppCompatActivity() {
         override fun onReceive(context: Context?, intent: Intent) {
             when (intent.getStringExtra("type")) {
                 "state" -> {
+                    if (intent.hasExtra("error")) {
+                        enabledSwitch.isChecked = false
+                        showStartErrorIfAny()
+                    }
                     val peerState = JSONArray(intent.getStringExtra("peers") ?: "[]")
                     var count = 0
                     for (i in 0..<peerState.length()) {
@@ -199,6 +204,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun showStartErrorIfAny() {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
+        val error = preferences.getString(PREF_KEY_START_ERROR, null) ?: return
+        preferences.edit(commit = true) { remove(PREF_KEY_START_ERROR) }
+        AlertDialog.Builder(ContextThemeWrapper(this, R.style.YggdrasilDialogs))
+            .setTitle(getString(R.string.start_error_title))
+            .setMessage(getString(R.string.start_error_message, error))
+            .setPositiveButton(getString(R.string.ok)) { dialog, _ -> dialog.dismiss() }
+            .setNeutralButton(getString(R.string.main_peers)) { dialog, _ ->
+                dialog.dismiss()
+                startActivity(Intent(this, PeersActivity::class.java))
+            }
+            .show()
     }
 
     private fun showPeersNoteIfNeeded(peerCount: Int) {

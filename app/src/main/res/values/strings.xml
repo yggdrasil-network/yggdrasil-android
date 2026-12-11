@@ -88,6 +88,11 @@
     <string name="peer_missing_port">Port is required</string>
     <string name="private_key_label">Private key:</string>
     <string name="set_keys">Set your own key</string>
+    <string name="private_key_invalid">Must be 128 hexadecimal characters (the PrivateKey value from yggdrasil.conf)</string>
+    <string name="peer_ipv6_brackets">IPv6 addresses must be in square brackets, e.g. tls://[200:1234::1]:443</string>
+    <string name="start_error_title">Yggdrasil could not start</string>
+    <string name="start_error_message">%s\n\nYggdrasil has been switched off. Fix the configuration and switch it on again.</string>
+    <string name="start_error_unbracketed_ipv6">These peers have an IPv6 address without square brackets, so they can\'t be parsed:\n%s\n\nWrite them like tls://[fe80::1%%25wlan0]:12345, or remove them.</string>
     <string name="save">Save</string>
     <string name="no_browser_found_toast">No browser found to open the URL!</string>
 </resources>
