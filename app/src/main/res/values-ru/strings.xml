@@ -61,11 +61,14 @@
     <string name="configured_peers_hint">Yggdrasil будет пытаться подключаться к этим пирам автоматически. Если вы добавите несколько пиров, ваше устройство может быть использовано для переноса данных между другими узлами сети. Чтобы этого избежать настройте только один пир.</string>
     <string name="peers_discovery_hint">Вы можете найти публичные пиры <a href="https://publicpeers.neilalexander.dev/">по этой ссылке</a>.</string>
     <string name="peer_connectivity_hint">Пиры могут быть найдены с помощью Multicast если они находятся в той же Wi-Fi сети, либо через USB. У них должен быть одинаковый пароль. Трафик в мобильной сети может быть платным. Вы можете отключить мобильные данные в настройках устройства.</string>
-    <string name="peers_multicast_password_hint">Пароль</string>
+    <string name="peers_multicast_password_hint">Пароль multicast</string>
     <string name="node_info">Об узле</string>
     <string name="device_name">Название устройства</string>
     <string name="tap_to_edit">Нажмите для изменения</string>
     <string name="node_info_hint">Эта информация публична и может появиться на картах сети.</string>
+    <string name="group_password_title">Групповой пароль</string>
+    <string name="group_password">Пароль</string>
+    <string name="group_password_hint">Обмениваться трафиком могут только узлы с одинаковым групповым паролем. Укажите то же значение, что и GroupPassword в yggdrasil.conf на других ваших узлах. Пока он задан, публичные узлы недоступны.</string>
     <string name="public_key">Публичный ключ</string>
     <string name="public_key_hint">Ваш публичный ключ идентифицирует вас в сети. Его распространение безопасно.</string>
     <string name="regenerate_keys">Сбросить ключи (и адрес IPv6)</string>
@@ -88,6 +91,11 @@
     <string name="peer_missing_port">Необходимо указать порт</string>
     <string name="private_key_label">Приватный ключ:</string>
     <string name="set_keys">Установить свой ключ</string>
+    <string name="private_key_invalid">Ключ должен состоять из 128 шестнадцатеричных символов (значение PrivateKey из yggdrasil.conf)</string>
+    <string name="peer_ipv6_brackets">IPv6-адрес должен быть в квадратных скобках, например tls://[200:1234::1]:443</string>
+    <string name="start_error_title">Не удалось запустить Yggdrasil</string>
+    <string name="start_error_message">%s\n\nYggdrasil выключен. Исправьте конфигурацию и включите его снова.</string>
+    <string name="start_error_unbracketed_ipv6">У этих пиров IPv6-адрес указан без квадратных скобок, поэтому их не удаётся разобрать:\n%s\n\nЗапишите их в виде tls://[fe80::1%%25wlan0]:12345 или удалите.</string>
     <string name="save">Сохранить</string>
     <string name="no_browser_found_toast">Не найден браузер для открытия ссылки!</string>
 </resources>

@@ -25,6 +25,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var inflater: LayoutInflater
 
     private lateinit var deviceNameEntry: EditText
+    private lateinit var groupPasswordEntry: EditText
     private lateinit var publicKeyLabel: TextView
     private lateinit var resetConfigurationRow: LinearLayoutCompat
     private var publicKeyReset = false
@@ -37,6 +38,7 @@ class SettingsActivity : AppCompatActivity() {
         inflater = LayoutInflater.from(this)
 
         deviceNameEntry = findViewById(R.id.deviceNameEntry)
+        groupPasswordEntry = findViewById(R.id.groupPasswordEntry)
         publicKeyLabel = findViewById(R.id.publicKeyLabel)
         resetConfigurationRow = findViewById(R.id.resetConfigurationRow)
 
@@ -63,6 +65,24 @@ class SettingsActivity : AppCompatActivity() {
                 } else {
                     false
                 }
+            } else {
+                false
+            }
+        }
+
+        groupPasswordEntry.doOnTextChanged { text, _, _, _ ->
+            config.groupPassword = text.toString()
+        }
+
+        groupPasswordEntry.setOnKeyListener { _, keyCode, _ ->
+            (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+        }
+
+        findViewById<View>(R.id.groupPasswordTableRow).setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
+                groupPasswordEntry.requestFocus()
+                true
             } else {
                 false
             }
@@ -97,14 +117,24 @@ class SettingsActivity : AppCompatActivity() {
             builder.setTitle(getString(R.string.set_keys))
             builder.setView(view)
             builder.setPositiveButton(getString(R.string.save)) { dialog, _ ->
-                config.setKeys(privateKey.text.toString())
+                config.setKeys(privateKey.text.toString().trim())
                 updateView()
                 dialog.dismiss()
             }
             builder.setNegativeButton(getString(R.string.cancel)) { dialog, _ ->
                 dialog.cancel()
             }
-            builder.show()
+            val dialog = builder.create()
+            dialog.show()
+            // An invalid key would make Yggdrasil fail to start, so only allow saving valid ones
+            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            saveButton.isEnabled = false
+            privateKey.doOnTextChanged { text, _, _, _ ->
+                val key = text.toString().trim()
+                val valid = isValidPrivateKey(key)
+                saveButton.isEnabled = valid
+                privateKey.error = if (valid || key.isEmpty()) null else getString(R.string.private_key_invalid)
+            }
         }
 
         publicKeyLabel.setOnLongClickListener {
@@ -126,6 +156,8 @@ class SettingsActivity : AppCompatActivity() {
         } else {
             deviceNameEntry.setText("", TextView.BufferType.EDITABLE)
         }
+
+        groupPasswordEntry.setText(config.groupPassword, TextView.BufferType.EDITABLE)
 
         var key = json.optString("PrivateKey")
         if (key.isNotEmpty()) {
