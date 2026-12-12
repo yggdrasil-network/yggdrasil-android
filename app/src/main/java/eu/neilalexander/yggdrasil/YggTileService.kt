@@ -1,7 +1,10 @@
 package eu.neilalexander.yggdrasil
 
+import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
 import android.service.quicksettings.Tile
@@ -65,25 +68,41 @@ class YggTileService: TileService(), YggStateReceiver.StateReceiver {
 
     override fun onClick() {
         super.onClick()
-        // Saving new state
+        // Decide by what is actually running, not by the saved preference
+        val running = (application as GlobalApplication).getCurrentState() != State.Disabled
+
+        // Another VPN may have been used since we were last started. prepare() takes
+        // the VPN slot back, or returns non-null if the user has to consent again.
+        if (!running && VpnService.prepare(this) != null) {
+            if (isLocked) unlockAndRun { openApp() } else openApp()
+            return
+        }
+
         val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
-        val enabled = preferences.getBoolean(PREF_KEY_ENABLED, false)
-        preferences.edit(commit = true) { putBoolean(PREF_KEY_ENABLED, !enabled) }
-        // Starting or stopping VPN service
+        preferences.edit(commit = true) { putBoolean(PREF_KEY_ENABLED, !running) }
+
         val intent = Intent(this, PacketTunnelProvider::class.java)
-        intent.action = PacketTunnelProvider.ACTION_TOGGLE
+        intent.action = if (running) PacketTunnelProvider.ACTION_STOP else PacketTunnelProvider.ACTION_START
         startService(intent)
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun openApp() {
+        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(
+                PendingIntent.getActivity(this, 1, intent, PendingIntent.FLAG_IMMUTABLE)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
     }
 
     private fun updateTileState(state: State) {
         val tile = qsTile ?: return
         val oldState = tile.state
-        val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
-        val enabled = preferences.getBoolean(PREF_KEY_ENABLED, false)
-        tile.state = when (enabled) {
-            false -> Tile.STATE_INACTIVE
-            true -> Tile.STATE_ACTIVE
-        }
+        tile.state = if (state == State.Disabled) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
         var changed = oldState != tile.state
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val oldText = tile.subtitle

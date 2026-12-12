@@ -98,4 +98,5 @@
     <string name="start_error_unbracketed_ipv6">These peers have an IPv6 address without square brackets, so they can\'t be parsed:\n%s\n\nWrite them like tls://[fe80::1%%25wlan0]:12345, or remove them.</string>
     <string name="save">Save</string>
     <string name="no_browser_found_toast">No browser found to open the URL!</string>
+    <string name="start_error_no_vpn">Could not create the VPN interface. Check that VPN permission is granted.</string>
 </resources>
