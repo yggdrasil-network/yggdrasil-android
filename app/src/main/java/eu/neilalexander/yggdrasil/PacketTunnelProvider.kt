@@ -29,7 +29,6 @@ open class PacketTunnelProvider: VpnService() {
 
         const val ACTION_START = "eu.neilalexander.yggdrasil.PacketTunnelProvider.START"
         const val ACTION_STOP = "eu.neilalexander.yggdrasil.PacketTunnelProvider.STOP"
-        const val ACTION_TOGGLE = "eu.neilalexander.yggdrasil.PacketTunnelProvider.TOGGLE"
         const val ACTION_CONNECT = "eu.neilalexander.yggdrasil.PacketTunnelProvider.CONNECT"
     }
 
@@ -58,30 +57,20 @@ open class PacketTunnelProvider: VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null) {
-            Log.d(TAG, "Intent is null")
-            return START_NOT_STICKY
-        }
         val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
         val enabled = preferences.getBoolean(PREF_KEY_ENABLED, false)
-        return when (intent.action ?: ACTION_STOP) {
+        // A null intent means the system is restarting a sticky service after killing it
+        val action = if (intent == null) ACTION_START else intent.action ?: ACTION_STOP
+        return when (action) {
             ACTION_STOP -> {
                 Log.d(TAG, "Stopping...")
-                stop(); START_NOT_STICKY
+                stop(); stopSelf(); START_NOT_STICKY
             }
             ACTION_CONNECT -> {
                 Log.d(TAG, "Connecting...")
                 if (started.get()) {
                     connect()
                     START_STICKY
-                } else {
-                    startOrNotSticky()
-                }
-            }
-            ACTION_TOGGLE -> {
-                Log.d(TAG, "Toggling...")
-                if (started.get()) {
-                    stop(); START_NOT_STICKY
                 } else {
                     startOrNotSticky()
                 }
@@ -95,6 +84,15 @@ open class PacketTunnelProvider: VpnService() {
                 startOrNotSticky()
             }
         }
+    }
+
+    override fun onRevoke() {
+        // Another VPN took over, or the user disconnected us from system settings
+        PreferenceManager.getDefaultSharedPreferences(this.baseContext).edit(commit = true) {
+            putBoolean(PREF_KEY_ENABLED, false)
+        }
+        stop()
+        super.onRevoke()
     }
 
     private fun startOrNotSticky(): Int {
@@ -145,11 +143,6 @@ open class PacketTunnelProvider: VpnService() {
             failStart(e.message ?: e.toString())
             return false
         }
-        if (!started.get()) {
-            // establishVpn() gave up and stopped the service
-            return false
-        }
-
         var intent = Intent(YGG_STATE_INTENT)
         intent.putExtra("state", STATE_ENABLED)
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
@@ -203,8 +196,7 @@ open class PacketTunnelProvider: VpnService() {
         parcel = builder.establish()
         val parcel = parcel
         if (parcel == null || !parcel.fileDescriptor.valid()) {
-            stop()
-            return
+            throw IllegalStateException(getString(R.string.start_error_no_vpn))
         }
 
         readerStream = FileInputStream(parcel.fileDescriptor)
@@ -311,7 +303,7 @@ open class PacketTunnelProvider: VpnService() {
         } catch (_: InterruptedException) {
             return
         }
-        var lastStateUpdate = System.currentTimeMillis()
+        var lastState = STATE_ENABLED
         updates@ while (started.get()) {
             val treeJSON = yggdrasil.treeJSON
             if ((application as  GlobalApplication).needUiUpdates()) {
@@ -324,22 +316,21 @@ open class PacketTunnelProvider: VpnService() {
                 intent.putExtra("peers", yggdrasil.peersJSON)
                 LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
             }
-            val curTime = System.currentTimeMillis()
-            if (lastStateUpdate + 10000 < curTime) {
-                val intent = Intent(YGG_STATE_INTENT)
-                var state = STATE_ENABLED
-                if (yggdrasil.routingEntries > 0) {
+            var state = STATE_ENABLED
+            if (yggdrasil.routingEntries > 0) {
+                state = STATE_CONNECTED
+            }
+            if (treeJSON != null && treeJSON != "null") {
+                val treeState = JSONArray(treeJSON)
+                val count = treeState.length()
+                if (count > 1)
                     state = STATE_CONNECTED
-                }
-                if (treeJSON != null && treeJSON != "null") {
-                    val treeState = JSONArray(treeJSON)
-                    val count = treeState.length()
-                    if (count > 1)
-                        state = STATE_CONNECTED
-                }
+            }
+            if (state != lastState && started.get()) {
+                val intent = Intent(YGG_STATE_INTENT)
                 intent.putExtra("state", state)
                 LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
-                lastStateUpdate = curTime
+                lastState = state
             }
 
             if (Thread.currentThread().isInterrupted) {
