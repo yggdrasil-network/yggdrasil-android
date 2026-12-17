@@ -71,7 +71,10 @@
     <string name="group_password_hint">Only nodes with the same group password can send traffic to each other. Use the same value as GroupPassword in yggdrasil.conf on your other nodes. While it is set, you can\'t reach public nodes.</string>
     <string name="public_key">Public Key</string>
     <string name="public_key_hint">Your public key forms your identity on the network. It is safe to be shared.</string>
-    <string name="regenerate_keys">Regenerate keys (and IPv6-address)</string>
+    <string name="regenerate_keys">Generate new private key</string>
+    <string name="regenerate_keys_title">Generate a new private key?</string>
+    <string name="regenerate_keys_warning">This will replace your current private key and change your Yggdrasil IPv6 address.</string>
+    <string name="generate_key">Generate key</string>
     <string name="reset_configuration">Reset configuration</string>
     <string name="reset_configuration_hint">Resetting will overwrite with newly generated configuration. Your public keys and IP address on the network will change.</string>
     <string name="tile_disabled">Disabled</string>
@@ -90,7 +93,7 @@
     <string name="peer_missing_host">Host is required</string>
     <string name="peer_missing_port">Port is required</string>
     <string name="private_key_label">Private key:</string>
-    <string name="set_keys">Set your own key</string>
+    <string name="set_keys">Import private key</string>
     <string name="private_key_invalid">Must be 128 hexadecimal characters (the PrivateKey value from yggdrasil.conf)</string>
     <string name="peer_ipv6_brackets">IPv6 addresses must be in square brackets, e.g. tls://[200:1234::1]:443</string>
     <string name="start_error_title">Yggdrasil could not start</string>

@@ -105,9 +105,16 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.resetKeysRow).setOnClickListener {
-            config.resetKeys()
-            publicKeyReset = true
-            updateView()
+            AlertDialog.Builder(ContextThemeWrapper(this, R.style.YggdrasilDialogs))
+                .setTitle(R.string.regenerate_keys_title)
+                .setMessage(R.string.regenerate_keys_warning)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.generate_key) { _, _ ->
+                    config.resetKeys()
+                    publicKeyReset = true
+                    updateView()
+                }
+                .show()
         }
 
         findViewById<View>(R.id.setKeysRow).setOnClickListener {

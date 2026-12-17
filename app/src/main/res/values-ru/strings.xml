@@ -71,7 +71,10 @@
     <string name="group_password_hint">Обмениваться трафиком могут только узлы с одинаковым групповым паролем. Укажите то же значение, что и GroupPassword в yggdrasil.conf на других ваших узлах. Пока он задан, публичные узлы недоступны.</string>
     <string name="public_key">Публичный ключ</string>
     <string name="public_key_hint">Ваш публичный ключ идентифицирует вас в сети. Его распространение безопасно.</string>
-    <string name="regenerate_keys">Сбросить ключи (и адрес IPv6)</string>
+    <string name="regenerate_keys">Создать новый приватный ключ</string>
+    <string name="regenerate_keys_title">Создать новый приватный ключ?</string>
+    <string name="regenerate_keys_warning">Новый ключ заменит текущий, и ваш IPv6-адрес в сети Yggdrasil изменится. Восстановить прежний адрес можно только с копией старого ключа.</string>
+    <string name="generate_key">Создать ключ</string>
     <string name="reset_configuration">Сбросить настройки</string>
     <string name="reset_configuration_hint">Сброс создаст полностью новые настройки. Это изменит ваш публичный ключ и адрес IP.</string>
     <string name="tile_disabled">Выключено</string>
@@ -90,7 +93,7 @@
     <string name="peer_missing_host">Необходимо указать хост</string>
     <string name="peer_missing_port">Необходимо указать порт</string>
     <string name="private_key_label">Приватный ключ:</string>
-    <string name="set_keys">Установить свой ключ</string>
+    <string name="set_keys">Импортировать приватный ключ</string>
     <string name="private_key_invalid">Ключ должен состоять из 128 шестнадцатеричных символов (значение PrivateKey из yggdrasil.conf)</string>
     <string name="peer_ipv6_brackets">IPv6-адрес должен быть в квадратных скобках, например tls://[200:1234::1]:443</string>
     <string name="start_error_title">Не удалось запустить Yggdrasil</string>
