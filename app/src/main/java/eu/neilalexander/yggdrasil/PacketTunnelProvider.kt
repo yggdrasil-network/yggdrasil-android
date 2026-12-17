@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.VpnService
 import android.net.wifi.WifiManager
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import android.util.Log
 import android.widget.Toast
@@ -13,9 +12,6 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import eu.neilalexander.yggdrasil.YggStateReceiver.Companion.YGG_STATE_INTENT
 import mobile.Yggdrasil
-import org.json.JSONArray
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -38,13 +34,8 @@ open class PacketTunnelProvider: VpnService() {
 
     private lateinit var config: ConfigurationProxy
 
-    private var readerThread: Thread? = null
-    private var writerThread: Thread? = null
     private var updateThread: Thread? = null
 
-    private var parcel: ParcelFileDescriptor? = null
-    private var readerStream: FileInputStream? = null
-    private var writerStream: FileOutputStream? = null
     private var multicastLock: WifiManager.MulticastLock? = null
 
     override fun onCreate() {
@@ -170,7 +161,6 @@ open class PacketTunnelProvider: VpnService() {
             .addRoute("2000::", 128)
             .allowFamily(OsConstants.AF_INET)
             .allowBypass()
-            .setBlocking(true)
             .setMtu(yggdrasil.mtu.toInt())
             .setSession("Yggdrasil")
         // On Android API 29+ apps can opt-in/out to using metered networks.
@@ -200,22 +190,14 @@ open class PacketTunnelProvider: VpnService() {
             builder.addRoute("2001:4860:4860::8888", 128)
         }
 
-        parcel = builder.establish()
-        val parcel = parcel
-        if (parcel == null || !parcel.fileDescriptor.valid()) {
+        val parcel = builder.establish()
+        if (parcel == null) {
             stop()
             return
         }
 
-        readerStream = FileInputStream(parcel.fileDescriptor)
-        writerStream = FileOutputStream(parcel.fileDescriptor)
-
-        readerThread = thread {
-            reader()
-        }
-        writerThread = thread {
-            writer()
-        }
+        // Go duplicates the descriptor and owns its copy until yggdrasil.stop().
+        parcel.use { yggdrasil.takeOverTUN(it.fd) }
         updateThread = thread {
             updater()
         }
@@ -258,27 +240,6 @@ open class PacketTunnelProvider: VpnService() {
 
         yggdrasil.stop()
 
-        readerStream?.let {
-            it.close()
-            readerStream = null
-        }
-        writerStream?.let {
-            it.close()
-            writerStream = null
-        }
-        parcel?.let {
-            it.close()
-            parcel = null
-        }
-
-        readerThread?.let {
-            it.interrupt()
-            readerThread = null
-        }
-        writerThread?.let {
-            it.interrupt()
-            writerThread = null
-        }
         updateThread?.let {
             it.interrupt()
             updateThread = null
@@ -313,7 +274,6 @@ open class PacketTunnelProvider: VpnService() {
         }
         var lastStateUpdate = System.currentTimeMillis()
         updates@ while (started.get()) {
-            val treeJSON = yggdrasil.treeJSON
             if ((application as  GlobalApplication).needUiUpdates()) {
                 val intent = Intent(STATE_INTENT)
                 intent.putExtra("type", "state")
@@ -327,15 +287,11 @@ open class PacketTunnelProvider: VpnService() {
             val curTime = System.currentTimeMillis()
             if (lastStateUpdate + 10000 < curTime) {
                 val intent = Intent(YGG_STATE_INTENT)
-                var state = STATE_ENABLED
-                if (yggdrasil.routingEntries > 0) {
-                    state = STATE_CONNECTED
-                }
-                if (treeJSON != null && treeJSON != "null") {
-                    val treeState = JSONArray(treeJSON)
-                    val count = treeState.length()
-                    if (count > 1)
-                        state = STATE_CONNECTED
+                // Ironwood includes the local node in its routing entry count.
+                val state = if (yggdrasil.routingEntries > 1) {
+                    STATE_CONNECTED
+                } else {
+                    STATE_ENABLED
                 }
                 intent.putExtra("state", state)
                 LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
@@ -356,66 +312,5 @@ open class PacketTunnelProvider: VpnService() {
             return true
         }
         return false
-    }
-
-    private fun writer() {
-        val buf = ByteArray(65535)
-        writes@ while (started.get()) {
-            val writerStream = writerStream
-            val writerThread = writerThread
-            if (writerThread == null || writerStream == null) {
-                Log.i(TAG, "Write thread or stream is null")
-                break@writes
-            }
-            if (Thread.currentThread().isInterrupted || !writerStream.fd.valid()) {
-                Log.i(TAG, "Write thread interrupted or file descriptor is invalid")
-                break@writes
-            }
-            try {
-                val len = yggdrasil.recvBuffer(buf)
-                if (len > 0) {
-                    writerStream.write(buf, 0, len.toInt())
-                }
-            } catch (e: Exception) {
-                Log.i(TAG, "Error in write: $e")
-                if (e.toString().contains("ENOBUFS")) {
-                    //TODO Check this by some error code
-                    //More info about this: https://github.com/AdguardTeam/AdguardForAndroid/issues/724
-                    continue
-                }
-                break@writes
-            }
-        }
-        writerStream?.let {
-            it.close()
-            writerStream = null
-        }
-    }
-
-    private fun reader() {
-        val b = ByteArray(65535)
-        reads@ while (started.get()) {
-            val readerStream = readerStream
-            val readerThread = readerThread
-            if (readerThread == null || readerStream == null) {
-                Log.i(TAG, "Read thread or stream is null")
-                break@reads
-            }
-            if (Thread.currentThread().isInterrupted ||!readerStream.fd.valid()) {
-                Log.i(TAG, "Read thread interrupted or file descriptor is invalid")
-                break@reads
-            }
-            try {
-                val n = readerStream.read(b)
-                yggdrasil.sendBuffer(b, n.toLong())
-            } catch (e: Exception) {
-                Log.i(TAG, "Error in sendBuffer: $e")
-                break@reads
-            }
-        }
-        readerStream?.let {
-            it.close()
-            readerStream = null
-        }
     }
 }
