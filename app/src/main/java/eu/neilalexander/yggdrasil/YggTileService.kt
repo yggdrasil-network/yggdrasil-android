@@ -8,8 +8,6 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.core.content.edit
-import androidx.preference.PreferenceManager
 
 private const val TAG = "TileService"
 
@@ -65,11 +63,11 @@ class YggTileService: TileService(), YggStateReceiver.StateReceiver {
 
     override fun onClick() {
         super.onClick()
-        // Saving new state
-        val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
-        val enabled = preferences.getBoolean(PREF_KEY_ENABLED, false)
-        preferences.edit(commit = true) { putBoolean(PREF_KEY_ENABLED, !enabled) }
-        // Starting or stopping VPN service
+        val app = application as GlobalApplication
+        if (app.alwaysOn) {
+            updateTileState(app.getCurrentState())
+            return
+        }
         val intent = Intent(this, PacketTunnelProvider::class.java)
         intent.action = PacketTunnelProvider.ACTION_TOGGLE
         startService(intent)
@@ -78,12 +76,8 @@ class YggTileService: TileService(), YggStateReceiver.StateReceiver {
     private fun updateTileState(state: State) {
         val tile = qsTile ?: return
         val oldState = tile.state
-        val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
-        val enabled = preferences.getBoolean(PREF_KEY_ENABLED, false)
-        tile.state = when (enabled) {
-            false -> Tile.STATE_INACTIVE
-            true -> Tile.STATE_ACTIVE
-        }
+        val app = application as GlobalApplication
+        tile.state = if (app.activeVpn != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         var changed = oldState != tile.state
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val oldText = tile.subtitle

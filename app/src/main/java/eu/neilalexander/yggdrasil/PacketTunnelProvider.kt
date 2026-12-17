@@ -51,48 +51,48 @@ open class PacketTunnelProvider: VpnService() {
         stop()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null) {
-            Log.d(TAG, "Intent is null")
-            return START_NOT_STICKY
-        }
-        val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
-        val enabled = preferences.getBoolean(PREF_KEY_ENABLED, false)
-        return when (intent.action ?: ACTION_STOP) {
-            ACTION_STOP -> {
-                Log.d(TAG, "Stopping...")
-                stop(); START_NOT_STICKY
-            }
-            ACTION_CONNECT -> {
-                Log.d(TAG, "Connecting...")
-                if (started.get()) {
-                    connect()
-                    START_STICKY
-                } else {
-                    startOrNotSticky()
-                }
-            }
-            ACTION_TOGGLE -> {
-                Log.d(TAG, "Toggling...")
-                if (started.get()) {
-                    stop(); START_NOT_STICKY
-                } else {
-                    startOrNotSticky()
-                }
-            }
-            else -> {
-                if (!enabled) {
-                    Log.d(TAG, "Service is disabled")
-                    return START_NOT_STICKY
-                }
-                Log.d(TAG, "Starting...")
-                startOrNotSticky()
-            }
-        }
+    private var systemStarted = false
+    val managedBySystem: Boolean
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isAlwaysOn else systemStarted
+
+    fun updateUi() {
+        peerListener?.updateUi()
     }
 
-    private fun startOrNotSticky(): Int {
-        return if (start()) START_STICKY else START_NOT_STICKY
+    override fun onRevoke() {
+        // Revocation can arrive on a binder thread. Don't reconnect on a network change.
+        PreferenceManager.getDefaultSharedPreferences(this).edit {
+            putBoolean(PREF_KEY_ENABLED, false)
+        }
+        super.onRevoke()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+        val action = intent?.action
+        // Before Android 10 we can only infer always-on from a system launch.
+        val systemStart = intent != null && (action == null || action == SERVICE_INTERFACE)
+        if (systemStart && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) systemStarted = true
+
+        val enabled = preferences.getBoolean(PREF_KEY_ENABLED, false)
+        val stopping = action == ACTION_STOP || (action == ACTION_TOGGLE && started.get())
+        if (stopping && !managedBySystem) {
+            preferences.edit { putBoolean(PREF_KEY_ENABLED, false) }
+            if (started.get()) stop() else stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        // A delayed reconnect or sticky restart must not undo a manual stop.
+        if ((intent == null || action == ACTION_CONNECT) && !enabled && !managedBySystem) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        if (!start()) return START_NOT_STICKY
+        if (!enabled) preferences.edit { putBoolean(PREF_KEY_ENABLED, true) }
+        if (action == ACTION_CONNECT) yggdrasil.retryPeersNow()
+        if (systemStart || stopping) updateUi()
+        return START_STICKY
     }
 
     /**
@@ -202,7 +202,7 @@ open class PacketTunnelProvider: VpnService() {
         // Registration also delivers the current count, including zero.
         yggdrasil.setPeersCallback(listener)
         peerListener = listener
-        (application as GlobalApplication).onUiSubscribe = listener::updateUi
+        (application as GlobalApplication).activeVpn = this
     }
 
     private fun failStart(message: String) {
@@ -217,14 +217,9 @@ open class PacketTunnelProvider: VpnService() {
             putString(PREF_KEY_START_ERROR, message)
         }
 
-        var intent = Intent(STATE_INTENT)
-        intent.putExtra("type", "state")
-        intent.putExtra("started", false)
-        intent.putExtra("peers", "[]")
-        intent.putExtra("error", message)
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+        (application as GlobalApplication).showVpnStopped(message)
 
-        intent = Intent(YGG_STATE_INTENT)
+        val intent = Intent(YGG_STATE_INTENT)
         intent.putExtra("state", STATE_DISABLED)
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
 
@@ -242,29 +237,18 @@ open class PacketTunnelProvider: VpnService() {
         }
 
         peerListener = null
-        (application as GlobalApplication).onUiSubscribe = null
+        (application as GlobalApplication).activeVpn = null
         yggdrasil.stop()
 
-        var intent = Intent(STATE_INTENT)
-        intent.putExtra("type", "state")
-        intent.putExtra("started", false)
-        intent.putExtra("peers", "[]")
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+        (application as GlobalApplication).showVpnStopped()
 
-        intent = Intent(YGG_STATE_INTENT)
+        val intent = Intent(YGG_STATE_INTENT)
         intent.putExtra("state", STATE_DISABLED)
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
 
         stopForeground(true)
         stopSelf()
         multicastLock?.release()
-    }
-
-    private fun connect() {
-        if (!started.get()) {
-            return
-        }
-        yggdrasil.retryPeersNow()
     }
 
     private inner class PeerListener : PeersCallback {

@@ -8,6 +8,7 @@ import android.os.Build
 import android.service.quicksettings.TileService
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 
 const val PREF_KEY_ENABLED = "enabled"
@@ -18,7 +19,10 @@ const val MAIN_CHANNEL_ID = "Yggdrasil Service"
 class GlobalApplication: Application(), YggStateReceiver.StateReceiver {
     private lateinit var config: ConfigurationProxy
     private var currentState: State = State.Disabled
-    var onUiSubscribe: (() -> Unit)? = null
+    // Set only for the lifetime of an established tunnel. Query Android's policy
+    // on demand since it can change while the VPN stays connected.
+    var activeVpn: PacketTunnelProvider? = null
+    val alwaysOn: Boolean get() = activeVpn?.managedBySystem == true
     private var updaterConnections: Int = 0
 
     override fun onCreate() {
@@ -33,7 +37,18 @@ class GlobalApplication: Application(), YggStateReceiver.StateReceiver {
 
     fun subscribe() {
         updaterConnections++
-        onUiSubscribe?.invoke()
+        // The service may have stopped while this screen was unsubscribed.
+        activeVpn?.updateUi() ?: showVpnStopped()
+    }
+
+    fun showVpnStopped(error: String? = null) {
+        val intent = Intent(PacketTunnelProvider.STATE_INTENT).apply {
+            putExtra("type", "state")
+            putExtra("started", false)
+            putExtra("peers", "[]")
+            if (error != null) putExtra("error", error)
+        }
+        LocalBroadcastManager.getInstance(this).sendBroadcastSync(intent)
     }
 
     fun unsubscribe() {

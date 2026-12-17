@@ -25,6 +25,7 @@ const val APP_WEB_URL = "https://github.com/yggdrasil-network/yggdrasil-android"
 
 class MainActivity : AppCompatActivity() {
     private lateinit var enabledSwitch: Switch
+    private lateinit var enablePanel: LinearLayoutCompat
     private lateinit var enabledLabel: TextView
     private lateinit var ipAddressLabel: TextView
     private lateinit var subnetLabel: TextView
@@ -43,8 +44,18 @@ class MainActivity : AppCompatActivity() {
 
     private var startVpnActivity = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-           start()
+            start()
+        } else {
+            updateSwitch()
         }
+    }
+
+    private fun updateSwitch() {
+        val app = application as GlobalApplication
+        val alwaysOn = app.alwaysOn
+        enabledSwitch.isChecked = app.activeVpn != null
+        enabledSwitch.isEnabled = !alwaysOn
+        enablePanel.isEnabled = !alwaysOn
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,30 +77,26 @@ class MainActivity : AppCompatActivity() {
 
         enabledLabel.setTextColor(Color.GRAY)
 
+        enablePanel = findViewById(R.id.enableYggdrasilPanel)
+        enabledSwitch.isSaveEnabled = false
         enabledSwitch.setOnCheckedChangeListener { _, isChecked ->
-            when (isChecked) {
-                true -> {
-                    val vpnIntent = VpnService.prepare(this)
-                    if (vpnIntent != null) {
-                        startVpnActivity.launch(vpnIntent)
-                    } else {
-                        start()
-                        enabledSwitch.isEnabled = false
-                    }
-                }
-                false -> {
-                    val intent = Intent(this, PacketTunnelProvider::class.java)
-                    intent.action = PacketTunnelProvider.ACTION_STOP
-                    startService(intent)
-                }
+            val app = application as GlobalApplication
+            if (isChecked == (app.activeVpn != null)) return@setOnCheckedChangeListener
+            if (app.alwaysOn) {
+                updateSwitch()
+                return@setOnCheckedChangeListener
             }
-            val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
-            preferences.edit(commit = true) { putBoolean(PREF_KEY_ENABLED, isChecked) }
+            if (isChecked) {
+                val vpnIntent = VpnService.prepare(this)
+                if (vpnIntent != null) startVpnActivity.launch(vpnIntent) else start()
+            } else {
+                startService(Intent(this, PacketTunnelProvider::class.java).apply {
+                    action = PacketTunnelProvider.ACTION_STOP
+                })
+            }
         }
-
-        val enableYggdrasilPanel = findViewById<LinearLayoutCompat>(R.id.enableYggdrasilPanel)
-        enableYggdrasilPanel.setOnClickListener {
-            enabledSwitch.toggle()
+        enablePanel.setOnClickListener {
+            if (enabledSwitch.isEnabled) enabledSwitch.toggle()
         }
 
         peersRow.isClickable = true
@@ -138,7 +145,7 @@ class MainActivity : AppCompatActivity() {
             receiver, IntentFilter(STATE_INTENT)
         )
         val preferences = PreferenceManager.getDefaultSharedPreferences(this.baseContext)
-        enabledSwitch.isChecked = preferences.getBoolean(PREF_KEY_ENABLED, false)
+        updateSwitch()
         showStartErrorIfAny()
         val serverString = preferences.getString(KEY_DNS_SERVERS, "")
         if (serverString!!.isNotEmpty()) {
@@ -165,7 +172,6 @@ class MainActivity : AppCompatActivity() {
             when (intent.getStringExtra("type")) {
                 "state" -> {
                     if (intent.hasExtra("error")) {
-                        enabledSwitch.isChecked = false
                         showStartErrorIfAny()
                     }
                     val peerState = JSONArray(intent.getStringExtra("peers") ?: "[]")
@@ -192,9 +198,7 @@ class MainActivity : AppCompatActivity() {
                             else -> getString(R.string.main_many_peers, count)
                         }
                     }
-                    if (!enabledSwitch.isEnabled) {
-                        enabledSwitch.isEnabled = true
-                    }
+                    updateSwitch()
                 }
             }
         }
