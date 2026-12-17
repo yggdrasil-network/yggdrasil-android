@@ -169,13 +169,7 @@ class MainActivity : AppCompatActivity() {
                         showStartErrorIfAny()
                     }
                     val peerState = JSONArray(intent.getStringExtra("peers") ?: "[]")
-                    var count = 0
-                    for (i in 0..<peerState.length()) {
-                        val peer = peerState.getJSONObject(i)
-                        if (peer.getString("IP").isNotEmpty()) {
-                            count += 1
-                        }
-                    }
+                    val count = intent.getIntExtra("peerCount", 0)
                     enabledLabel.text = if (intent.getBooleanExtra("started", false)) {
                         showPeersNoteIfNeeded(peerState.length())
                         if (count == 0) {

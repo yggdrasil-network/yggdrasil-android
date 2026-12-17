@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.VpnService
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.system.OsConstants
 import android.util.Log
 import android.widget.Toast
@@ -11,9 +13,9 @@ import androidx.core.content.edit
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import eu.neilalexander.yggdrasil.YggStateReceiver.Companion.YGG_STATE_INTENT
+import mobile.PeersCallback
 import mobile.Yggdrasil
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
 
 
 private const val TAG = "PacketTunnelProvider"
@@ -34,7 +36,8 @@ open class PacketTunnelProvider: VpnService() {
 
     private lateinit var config: ConfigurationProxy
 
-    private var updateThread: Thread? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var peerListener: PeerListener? = null
 
     private var multicastLock: WifiManager.MulticastLock? = null
 
@@ -141,9 +144,6 @@ open class PacketTunnelProvider: VpnService() {
             return false
         }
 
-        var intent = Intent(YGG_STATE_INTENT)
-        intent.putExtra("state", STATE_ENABLED)
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
         return true
     }
 
@@ -198,9 +198,11 @@ open class PacketTunnelProvider: VpnService() {
 
         // Go duplicates the descriptor and owns its copy until yggdrasil.stop().
         parcel.use { yggdrasil.takeOverTUN(it.fd) }
-        updateThread = thread {
-            updater()
-        }
+        val listener = PeerListener()
+        // Registration also delivers the current count, including zero.
+        yggdrasil.setPeersCallback(listener)
+        peerListener = listener
+        (application as GlobalApplication).onUiSubscribe = listener::updateUi
     }
 
     private fun failStart(message: String) {
@@ -218,6 +220,7 @@ open class PacketTunnelProvider: VpnService() {
         var intent = Intent(STATE_INTENT)
         intent.putExtra("type", "state")
         intent.putExtra("started", false)
+        intent.putExtra("peers", "[]")
         intent.putExtra("error", message)
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
 
@@ -238,16 +241,14 @@ open class PacketTunnelProvider: VpnService() {
             return
         }
 
+        peerListener = null
+        (application as GlobalApplication).onUiSubscribe = null
         yggdrasil.stop()
-
-        updateThread?.let {
-            it.interrupt()
-            updateThread = null
-        }
 
         var intent = Intent(STATE_INTENT)
         intent.putExtra("type", "state")
         intent.putExtra("started", false)
+        intent.putExtra("peers", "[]")
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
 
         intent = Intent(YGG_STATE_INTENT)
@@ -266,51 +267,41 @@ open class PacketTunnelProvider: VpnService() {
         yggdrasil.retryPeersNow()
     }
 
-    private fun updater() {
-        try {
-            Thread.sleep(500)
-        } catch (_: InterruptedException) {
-            return
+    private inner class PeerListener : PeersCallback {
+        private var connected: Boolean? = null
+        private var snapshot: Intent? = null
+        private val identity = Intent(STATE_INTENT).apply {
+            putExtra("type", "state")
+            putExtra("started", true)
+            putExtra("ip", yggdrasil.addressString)
+            putExtra("subnet", yggdrasil.subnetString)
+            putExtra("pubkey", yggdrasil.publicKeyString)
         }
-        var lastStateUpdate = System.currentTimeMillis()
-        updates@ while (started.get()) {
-            if ((application as  GlobalApplication).needUiUpdates()) {
-                val intent = Intent(STATE_INTENT)
-                intent.putExtra("type", "state")
-                intent.putExtra("started", true)
-                intent.putExtra("ip", yggdrasil.addressString)
-                intent.putExtra("subnet", yggdrasil.subnetString)
-                intent.putExtra("pubkey", yggdrasil.publicKeyString)
-                intent.putExtra("peers", yggdrasil.peersJSON)
-                LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
-            }
-            val curTime = System.currentTimeMillis()
-            if (lastStateUpdate + 10000 < curTime) {
-                val intent = Intent(YGG_STATE_INTENT)
-                // Ironwood includes the local node in its routing entry count.
-                val state = if (yggdrasil.routingEntries > 1) {
-                    STATE_CONNECTED
-                } else {
-                    STATE_ENABLED
+
+        override fun onPeersChanged(peers: Long) {
+            mainHandler.post {
+                // A callback already queued by Go can outlive this VPN session.
+                if (peerListener !== this) return@post
+                // Cache a new snapshot for each event, including the initial count.
+                snapshot = Intent(identity).apply {
+                    putExtra("peerCount", peers.toInt())
+                    putExtra("peers", yggdrasil.peersJSON)
                 }
-                intent.putExtra("state", state)
-                LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
-                lastStateUpdate = curTime
+                val nowConnected = peers > 0
+                if (connected != nowConnected) {
+                    connected = nowConnected
+                    val state = if (nowConnected) STATE_CONNECTED else STATE_ENABLED
+                    LocalBroadcastManager.getInstance(this@PacketTunnelProvider)
+                        .sendBroadcastSync(Intent(YGG_STATE_INTENT).putExtra("state", state))
+                }
+                updateUi()
             }
-
-            if (Thread.currentThread().isInterrupted) {
-                break@updates
-            }
-            if (sleep()) return
         }
-    }
 
-    private fun sleep(): Boolean {
-        try {
-            Thread.sleep(1000)
-        } catch (e: InterruptedException) {
-            return true
+        fun updateUi() {
+            val intent = snapshot ?: return
+            if (!(application as GlobalApplication).needUiUpdates()) return
+            LocalBroadcastManager.getInstance(this@PacketTunnelProvider).sendBroadcast(intent)
         }
-        return false
     }
 }

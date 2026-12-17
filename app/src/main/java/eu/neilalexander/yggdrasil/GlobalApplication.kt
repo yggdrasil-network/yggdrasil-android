@@ -18,6 +18,7 @@ const val MAIN_CHANNEL_ID = "Yggdrasil Service"
 class GlobalApplication: Application(), YggStateReceiver.StateReceiver {
     private lateinit var config: ConfigurationProxy
     private var currentState: State = State.Disabled
+    var onUiSubscribe: (() -> Unit)? = null
     private var updaterConnections: Int = 0
 
     override fun onCreate() {
@@ -32,6 +33,7 @@ class GlobalApplication: Application(), YggStateReceiver.StateReceiver {
 
     fun subscribe() {
         updaterConnections++
+        onUiSubscribe?.invoke()
     }
 
     fun unsubscribe() {
