@@ -1,6 +1,10 @@
 package eu.neilalexander.yggdrasil
 
 import android.content.Context
+import android.util.AtomicFile
+import androidx.core.util.readText
+import androidx.core.util.writeBytes
+import androidx.core.util.writeText
 import mobile.Mobile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -8,15 +12,14 @@ import java.io.File
 
 object ConfigurationProxy {
     private lateinit var json: JSONObject
-    private lateinit var file: File
+    private lateinit var file: AtomicFile
 
     operator fun invoke(applicationContext: Context): ConfigurationProxy {
-        file = File(applicationContext.filesDir, "yggdrasil.conf")
-        if (!file.exists()) {
-            val conf = Mobile.generateConfigJSON()
-            if (file.createNewFile()) {
-                file.writeBytes(conf)
-            }
+        val path = File(applicationContext.filesDir, "yggdrasil.conf")
+        file = AtomicFile(path)
+        // Older Android versions restore interrupted writes from .bak on read.
+        if (!path.exists() && !File(path.path + ".bak").exists()) {
+            file.writeBytes(Mobile.generateConfigJSON())
         }
         fix()
         return this
