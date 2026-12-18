@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
+import mobile.Mobile
 
 const val PREF_KEY_ENABLED = "enabled"
 const val PREF_KEY_PEERS_NOTE = "peers_note"
@@ -46,6 +47,10 @@ class GlobalApplication: Application(), YggStateReceiver.StateReceiver {
             putExtra("type", "state")
             putExtra("started", false)
             putExtra("peers", "[]")
+            Mobile.summaryForConfig(config.getJSONByteArray())?.let { summary ->
+                putExtra("ip", summary.getIPv6Address())
+                putExtra("subnet", summary.getIPv6Subnet())
+            }
             if (error != null) putExtra("error", error)
         }
         LocalBroadcastManager.getInstance(this).sendBroadcastSync(intent)
