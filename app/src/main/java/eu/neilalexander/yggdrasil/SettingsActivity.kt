@@ -1,12 +1,8 @@
 package eu.neilalexander.yggdrasil
 
 import android.app.AlertDialog
-import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
@@ -17,7 +13,6 @@ import android.view.View
 import android.widget.*
 import androidx.appcompat.widget.LinearLayoutCompat
 import androidx.core.widget.doOnTextChanged
-import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import org.json.JSONObject
 
 class SettingsActivity : AppCompatActivity() {
@@ -28,7 +23,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var groupPasswordEntry: EditText
     private lateinit var publicKeyLabel: TextView
     private lateinit var resetConfigurationRow: LinearLayoutCompat
-    private var publicKeyReset = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,7 +89,7 @@ class SettingsActivity : AppCompatActivity() {
             builder.setView(view)
             builder.setPositiveButton(getString(R.string.settings_reset)) { dialog, _ ->
                 config.resetJSON()
-                updateView()
+                onKeyChanged()
                 dialog.dismiss()
             }
             builder.setNegativeButton(getString(R.string.cancel)) { dialog, _ ->
@@ -111,8 +105,7 @@ class SettingsActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.generate_key) { _, _ ->
                     config.resetKeys()
-                    publicKeyReset = true
-                    updateView()
+                    onKeyChanged()
                 }
                 .show()
         }
@@ -125,7 +118,7 @@ class SettingsActivity : AppCompatActivity() {
             builder.setView(view)
             builder.setPositiveButton(getString(R.string.save)) { dialog, _ ->
                 config.setKeys(privateKey.text.toString().trim())
-                updateView()
+                onKeyChanged()
                 dialog.dismiss()
             }
             builder.setNegativeButton(getString(R.string.cancel)) { dialog, _ ->
@@ -155,6 +148,11 @@ class SettingsActivity : AppCompatActivity() {
         updateView()
     }
 
+    private fun onKeyChanged() {
+        (application as GlobalApplication).activeVpn?.stopForKeyChange()
+        updateView()
+    }
+
     private fun updateView() {
         val json = config.getJSON()
         val nodeinfo = json.optJSONObject("NodeInfo")
@@ -171,31 +169,5 @@ class SettingsActivity : AppCompatActivity() {
             key = key.substring(key.length / 2)
         }
         publicKeyLabel.text = key
-    }
-
-    override fun onResume() {
-        super.onResume()
-        LocalBroadcastManager.getInstance(this).registerReceiver(
-            receiver, IntentFilter(PacketTunnelProvider.STATE_INTENT)
-        )
-        (application as GlobalApplication).subscribe()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        (application as GlobalApplication).unsubscribe()
-        LocalBroadcastManager.getInstance(this).unregisterReceiver(receiver)
-    }
-
-    // To be able to get public key from running Yggdrasil we use this receiver, as we don't have this field in config
-    private val receiver: BroadcastReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent) {
-            if (intent.hasExtra("pubkey") && !publicKeyReset) {
-                val tree = intent.getStringExtra("pubkey")
-                if (tree != null && tree != "null") {
-                    publicKeyLabel.text = intent.getStringExtra("pubkey")
-                }
-            }
-        }
     }
 }

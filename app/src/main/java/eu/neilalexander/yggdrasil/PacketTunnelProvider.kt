@@ -231,6 +231,14 @@ open class PacketTunnelProvider: VpnService() {
         multicastLock = null
     }
 
+    fun stopForKeyChange() {
+        // A network change must not restart the VPN. Android controls always-on restarts.
+        PreferenceManager.getDefaultSharedPreferences(this).edit {
+            putBoolean(PREF_KEY_ENABLED, false)
+        }
+        stop()
+    }
+
     private fun stop() {
         if (!started.compareAndSet(true, false)) {
             return
@@ -259,7 +267,6 @@ open class PacketTunnelProvider: VpnService() {
             putExtra("started", true)
             putExtra("ip", yggdrasil.addressString)
             putExtra("subnet", yggdrasil.subnetString)
-            putExtra("pubkey", yggdrasil.publicKeyString)
         }
 
         override fun onPeersChanged(peers: Long) {
