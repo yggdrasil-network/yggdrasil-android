@@ -115,7 +115,6 @@ open class PacketTunnelProvider: VpnService() {
         }
 
         val json = config.getJSON()
-        Log.d(TAG, json.toString())
 
         // A bad value in the saved config must not crash the app: the config
         // would still be there on the next launch, so the app could never be
