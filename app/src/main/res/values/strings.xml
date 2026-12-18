@@ -78,7 +78,8 @@
     <string name="reset_configuration">Reset configuration</string>
     <string name="reset_configuration_hint">Resetting will overwrite with newly generated configuration. Your public keys and IP address on the network will change.</string>
     <string name="tile_disabled">Disabled</string>
-    <string name="tile_enabled">Enabled (No connectivity)</string>
+    <string name="tile_enabled">Enabled</string>
+    <string name="notification_enabled">Enabled (No connectivity)</string>
     <string name="tile_connected">Connected</string>
     <string name="location_amsterdam">Amsterdam, NL</string>
     <string name="location_frankfurt">Frankfurt, DE</string>
@@ -87,6 +88,7 @@
     <string name="channel_name">VPN Service</string>
     <string name="channel_description">Main channel for foreground notification</string>
     <string name="permission_notification_text">Tap here to enable Yggdrasil.</string>
+    <string name="vpn_permission_required">Yggdrasil couldn’t start because VPN permission is missing. Turn Yggdrasil on again to grant permission.</string>
     <string name="add_peer_help">Enter the full URI of the peer to add. Yggdrasil will automatically connect to this peer when started.</string>
     <string name="peer_invalid_uri">Invalid URI format</string>
     <string name="peer_invalid_scheme">Scheme must be one of: %s</string>

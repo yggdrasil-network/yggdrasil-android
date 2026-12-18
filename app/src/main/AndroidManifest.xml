@@ -23,22 +23,19 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <activity android:name=".SettingsActivity" android:parentActivityName=".MainActivity" android:exported="false" />
         <activity android:name=".PeersActivity" android:parentActivityName=".MainActivity" android:exported="false" />
         <activity android:name=".DnsActivity" android:exported="false" />
-        <activity android:name=".TileServiceActivity" android:theme="@android:style/Theme.NoDisplay"
-            android:allowTaskReparenting="true"
-            android:alwaysRetainTaskState="false"
-            android:clearTaskOnLaunch="true"
-            android:enabled="true"
-            android:exported="true"
+        <activity android:name=".TileServiceActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false"
             android:excludeFromRecents="true"
-            android:finishOnTaskLaunch="true">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
-            </intent-filter>
-        </activity>
+            android:taskAffinity="" />
 
         <service
             android:name=".PacketTunnelProvider"

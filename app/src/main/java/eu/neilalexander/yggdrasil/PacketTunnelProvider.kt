@@ -192,7 +192,10 @@ open class PacketTunnelProvider: VpnService() {
 
         val parcel = builder.establish()
         if (parcel == null) {
+            // VPN permission was lost. Don't retry on boot or network changes.
+            preferences.edit { putBoolean(PREF_KEY_ENABLED, false) }
             stop()
+            Toast.makeText(applicationContext, R.string.vpn_permission_required, Toast.LENGTH_LONG).show()
             return
         }
 

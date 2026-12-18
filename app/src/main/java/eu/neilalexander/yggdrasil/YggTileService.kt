@@ -1,6 +1,8 @@
 package eu.neilalexander.yggdrasil
 
+import android.app.PendingIntent
 import android.content.Intent
+import android.net.VpnService
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
@@ -66,6 +68,17 @@ class YggTileService: TileService(), YggStateReceiver.StateReceiver {
         val app = application as GlobalApplication
         if (app.alwaysOn) {
             updateTileState(app.getCurrentState())
+            return
+        }
+        if (app.activeVpn == null && VpnService.prepare(this) != null) {
+            val request = Intent(this, TileServiceActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startActivityAndCollapse(PendingIntent.getActivity(this, 0, request, PendingIntent.FLAG_IMMUTABLE))
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(request)
+            }
             return
         }
         val intent = Intent(this, PacketTunnelProvider::class.java)

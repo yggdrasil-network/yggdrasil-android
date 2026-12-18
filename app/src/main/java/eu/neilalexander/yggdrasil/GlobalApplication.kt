@@ -121,7 +121,7 @@ fun createServiceNotification(context: Context, state: State): Notification {
 
     val text = when (state) {
         State.Disabled -> context.getText(R.string.tile_disabled)
-        State.Enabled -> context.getText(R.string.tile_enabled)
+        State.Enabled -> context.getText(R.string.notification_enabled)
         State.Connected -> context.getText(R.string.tile_connected)
         else -> context.getText(R.string.tile_disabled)
     }
