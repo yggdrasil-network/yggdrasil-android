@@ -1,0 +1,6 @@
+Updated the Yggdrasil core to 0.5.16.
+The app now shows your IP address and subnet before you enable the VPN.
+Improved VPN status tracking, always-on VPN detection and permission checks, including from Quick Settings.
+The app now asks for confirmation before generating a new private key and stops the VPN when keys change.
+Fixed the public key display and made configuration saves more reliable.
+The app no longer logs the full configuration at startup.
